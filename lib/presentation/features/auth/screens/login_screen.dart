@@ -5,6 +5,7 @@ import 'package:country_code_picker/country_code_picker.dart';
 import '../../../../core/constants/colors.dart';
 import '../../../../core/constants/text_styles.dart';
 import '../../../../core/theme/theme_manager.dart';
+import '../../../../core/utils/validators.dart';
 import 'otp_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -155,15 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         labelText: 'Número de teléfono',
                         hintText: '999 999 999',
                       ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Por favor ingresa tu número';
-                        }
-                        if (value.length < 9) {
-                          return 'El número debe tener al menos 9 dígitos';
-                        }
-                        return null;
-                      },
+                      validator: Validators.validatePhone,
                     ),
                   ),
                 ],

@@ -1,25 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_theme.dart';
+import '../services/storage_service.dart';
 
 class ThemeManager extends ChangeNotifier {
   static const String _themeKey = 'app_theme_mode';
   
+  final StorageService _storageService;
   ThemeMode _themeMode = ThemeMode.system;
+  
   ThemeMode get themeMode => _themeMode;
   
   bool get isDarkMode => _themeMode == ThemeMode.dark;
   bool get isLightMode => _themeMode == ThemeMode.light;
   bool get isSystemMode => _themeMode == ThemeMode.system;
   
-  ThemeManager() {
+  ThemeManager(this._storageService) {
     _loadTheme();
   }
   
   Future<void> _loadTheme() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedTheme = prefs.getString(_themeKey);
+      final savedTheme = await _storageService.getString(_themeKey);
       
       if (savedTheme != null) {
         switch (savedTheme) {
@@ -50,7 +52,6 @@ class ThemeManager extends ChangeNotifier {
     notifyListeners();
     
     try {
-      final prefs = await SharedPreferences.getInstance();
       String themeString;
       switch (mode) {
         case ThemeMode.light:
@@ -63,9 +64,9 @@ class ThemeManager extends ChangeNotifier {
           themeString = 'system';
           break;
       }
-      await prefs.setString(_themeKey, themeString);
+      await _storageService.saveString(_themeKey, themeString);
     } catch (e) {
-      // Error guardando preferencias, pero ya cambiamos el tema en memoria
+      // Error guardando preferencias
     }
   }
   
@@ -77,7 +78,6 @@ class ThemeManager extends ChangeNotifier {
     }
   }
   
-  // Para obtener el tema actual basado en el modo
   ThemeData getCurrentTheme(BuildContext context) {
     final brightness = MediaQuery.of(context).platformBrightness;
     

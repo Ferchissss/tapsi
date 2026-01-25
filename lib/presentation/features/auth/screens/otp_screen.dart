@@ -4,6 +4,8 @@ import 'package:pin_code_fields/pin_code_fields.dart';
 
 import '../../../../core/constants/colors.dart';
 import '../../../../core/constants/text_styles.dart';
+import '../../../../core/utils/validators.dart'; 
+import '../../../../core/utils/helpers.dart';
 
 class OTPScreen extends StatefulWidget {
   final String phoneNumber;
@@ -47,13 +49,9 @@ class _OTPScreenState extends State<OTPScreen> {
   }
 
   Future<void> _handleVerify() async {
-    if (_otpController.text.length != 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor ingresa los 6 dígitos'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+    final otpError = Validators.validateOTP(_otpController.text);
+    if (otpError != null) {
+      Helpers.showSnackBar(context, otpError, isError: true);
       return;
     }
 
