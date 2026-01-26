@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:tapsi/presentation/features/auth/screens/otp_screen.dart';
 import 'package:tapsi/core/constants/app_routes.dart';
 
+import 'core/services/api_service.dart';
 import 'core/services/storage_service.dart';
 import 'core/services/location_service.dart';
 import 'core/theme/theme_manager.dart';
@@ -27,6 +28,9 @@ class App extends StatelessWidget {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider.value(value: storageService),
+        RepositoryProvider(
+          create: (context) => ApiService(storageService),
+        ),
         RepositoryProvider(create: (_) => LocationService()),
       ],
       child: MultiBlocProvider(
@@ -34,6 +38,7 @@ class App extends StatelessWidget {
           BlocProvider(
             create: (context) => AuthCubit(
               storageService: storageService,
+              apiService: context.read<ApiService>(),
             ),
           ),
         ],

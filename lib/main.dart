@@ -9,17 +9,13 @@ import 'core/services/storage_service.dart';
 import 'app.dart';
 
 void main() async {
-  // Asegurar que Flutter está inicializado
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Cargar variables de entorno
   await dotenv.load(fileName: ".env");
   
-  // Inicializar servicios
   final storageService = StorageService();
   await storageService.init();
-  
-  // Configurar orientación portrait
+    
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,

@@ -3,19 +3,23 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:tapsi/core/services/storage_service.dart';
 import 'package:tapsi/data/models/user_model.dart';
+import 'package:tapsi/core/services/api_service.dart'; 
 import 'dart:convert';
 
 part 'auth_state.dart';
 
 class AuthCubit extends Cubit<AuthState> {
   final StorageService _storageService;
+  final ApiService _apiService; // NUEVO: Agregar ApiService
   final FirebaseAuth _firebaseAuth;
   String? _verificationId;
 
   AuthCubit({
     required StorageService storageService,
+    required ApiService apiService, // NUEVO: Agregar parámetro
     FirebaseAuth? firebaseAuth,
   })  : _storageService = storageService,
+        _apiService = apiService, // NUEVO: Inicializar
         _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
         super(AuthInitial()) {
     _checkAuthStatus();
@@ -29,7 +33,28 @@ class AuthCubit extends Cubit<AuthState> {
       final userJson = await _storageService.getUser();
       
       if (token != null && userJson != null) {
-        // Verificar si el token de Firebase sigue válido
+        // ✅ NUEVO: Usar backend REAL en lugar de Firebase
+        try {
+          final result = await _apiService.verifyToken();
+          
+          if (result['success'] == true) {
+            final userData = result['data']['user'];
+            final user = UserModel(
+              id: userData['id'],
+              name: userData['name'],
+              phone: userData['phone'],
+              email: userData['email'],
+              photoUrl: userData['photoUrl'],
+              createdAt: DateTime.parse(userData['createdAt'] ?? DateTime.now().toIso8601String()),
+            );
+            emit(AuthAuthenticated(user: user));
+            return;
+          }
+        } catch (e) {
+          print('Error verificando token con backend: $e');
+        }
+        
+        // Fallback a Firebase si el backend falla
         final currentUser = _firebaseAuth.currentUser;
         
         if (currentUser != null) {
@@ -53,14 +78,40 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthLoading());
     
     try {
+      // ✅ NUEVO: Usar backend REAL
+      final result = await _apiService.sendVerificationCode(phone);
+      
+      if (result['success'] == true) {
+        emit(VerificationCodeSent(phone: phone));
+      } else {
+        // Fallback a Firebase si el backend falla
+        await _firebaseAuth.verifyPhoneNumber(
+          phoneNumber: phone,
+          verificationCompleted: (PhoneAuthCredential credential) async {
+            await _signInWithCredential(credential);
+          },
+          verificationFailed: (FirebaseAuthException e) {
+            emit(AuthError(message: _getErrorMessage(e)));
+          },
+          codeSent: (String verificationId, int? resendToken) {
+            _verificationId = verificationId;
+            emit(VerificationCodeSent(phone: phone));
+          },
+          codeAutoRetrievalTimeout: (String verificationId) {
+            _verificationId = verificationId;
+          },
+          timeout: const Duration(seconds: 60),
+        );
+      }
+    } catch (e) {
+      // Si falla el backend, intenta con Firebase
       await _firebaseAuth.verifyPhoneNumber(
         phoneNumber: phone,
         verificationCompleted: (PhoneAuthCredential credential) async {
-          // Auto-verificación (en emulador o device linking)
           await _signInWithCredential(credential);
         },
         verificationFailed: (FirebaseAuthException e) {
-          emit(AuthError(message: _getErrorMessage(e)));
+          emit(AuthError(message: 'Error: ${e.message}'));
         },
         codeSent: (String verificationId, int? resendToken) {
           _verificationId = verificationId;
@@ -71,8 +122,6 @@ class AuthCubit extends Cubit<AuthState> {
         },
         timeout: const Duration(seconds: 60),
       );
-    } catch (e) {
-      emit(AuthError(message: 'Error al enviar el código: $e'));
     }
   }
 
@@ -80,6 +129,55 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthLoading());
     
     try {
+      // Obtener phone del estado actual
+      final currentState = state;
+      String phone = '';
+      
+      if (currentState is VerificationCodeSent) {
+        phone = currentState.phone;
+      } else {
+        throw Exception('Phone no disponible');
+      }
+
+      // ✅ NUEVO: Intentar con backend REAL primero
+      try {
+        final result = await _apiService.verifyCode(phone, code);
+        
+        if (result['success'] == true) {
+          final data = result['data'];
+          final token = data['token'];
+          final userData = data['user'];
+          
+          // Guardar token
+          await _storageService.saveToken(token ?? '');
+
+          // Crear usuario
+          final user = UserModel(
+            id: userData['id'],
+            name: userData['name'],
+            phone: userData['phone'],
+            email: userData['email'],
+            photoUrl: userData['photoUrl'],
+            createdAt: DateTime.parse(userData['createdAt'] ?? DateTime.now().toIso8601String()),
+          );
+
+          await _storageService.saveUser(user.toJson().toString());
+
+          // Verificar si necesita completar perfil
+          if (userData['isNewUser'] == true || user.name.isEmpty) {
+            emit(ProfileSetupRequired(
+              phone: phone,
+            ));
+          } else {
+            emit(AuthAuthenticated(user: user));
+          }
+          return;
+        }
+      } catch (backendError) {
+        print('Error con backend, usando Firebase: $backendError');
+      }
+
+      // Fallback a Firebase si el backend falla
       if (_verificationId == null) {
         throw Exception('ID de verificación no disponible');
       }
@@ -152,7 +250,7 @@ class AuthCubit extends Cubit<AuthState> {
       // Actualizar en Firebase
       await currentUser.updateDisplayName(name);
       if (email != null && email.isNotEmpty) {
-        
+        // TODO: Actualizar email si es necesario
       }
       
       // Actualizar nuestro modelo
