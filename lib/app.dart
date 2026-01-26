@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:tapsi/presentation/features/auth/screens/otp_screen.dart';
+import 'package:tapsi/core/constants/app_routes.dart';
 
 import 'core/services/storage_service.dart';
 import 'core/services/location_service.dart';
@@ -41,18 +42,18 @@ class App extends StatelessWidget {
           theme: themeManager.getCurrentTheme(context),
           home: const AppContent(),
           routes: {
-            '/login': (context) => const LoginScreen(),
-            '/otp': (context) {
+            AppRoutes.login: (context) => const LoginScreen(),
+            AppRoutes.otp: (context) {
               final args = ModalRoute.of(context)!.settings.arguments as Map?;
               return OTPScreen(phoneNumber: args?['phone'] ?? '');
             },
-            '/home': (context) => BlocProvider(
+            AppRoutes.home: (context) => BlocProvider(
                   create: (context) => HomeCubit(
                     locationService: context.read<LocationService>(),
                   ),
                   child: const HomeScreen(),
                 ),
-            '/search': (context) => const SearchScreen(),
+            AppRoutes.search: (context) => const SearchScreen(),
           },
         ),
       ),

@@ -1,3 +1,4 @@
+import 'package:tapsi/core/constants/app_routes.dart';
 import 'dart:async';
 import '../../home/screens/home_screen.dart'; 
 import 'package:flutter/material.dart';
@@ -69,7 +70,7 @@ class _OTPScreenState extends State<OTPScreen> {
       // Navegar a home
       Navigator.pushNamedAndRemoveUntil(
         context,
-        '/home',
+        AppRoutes.home,
         (route) => false,
       );
     } catch (e) {

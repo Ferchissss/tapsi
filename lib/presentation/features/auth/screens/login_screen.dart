@@ -1,3 +1,4 @@
+import 'package:tapsi/core/constants/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:country_code_picker/country_code_picker.dart';
@@ -39,11 +40,10 @@ class _LoginScreenState extends State<LoginScreen> {
       final phoneNumber = '$_countryCode${_phoneController.text}';
       
       // Navegar a pantalla OTP
-      Navigator.push(
+      Navigator.pushNamed(
         context,
-        MaterialPageRoute(
-          builder: (context) => OTPScreen(phoneNumber: phoneNumber),
-        ),
+        AppRoutes.otp,
+        arguments: {'phone': phoneNumber},
       );
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
