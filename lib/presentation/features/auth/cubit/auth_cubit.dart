@@ -164,7 +164,7 @@ class AuthCubit extends Cubit<AuthState> {
           await _storageService.saveUser(user.toJson().toString());
 
           // Verificar si necesita completar perfil
-          if (userData['isNewUser'] == true || user.name.isEmpty) {
+          if (userData['isNewUser'] == true || userData['name'] == '' || userData['name'] == null) {
             emit(ProfileSetupRequired(
               phone: phone,
             ));
