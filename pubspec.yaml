@@ -29,10 +29,18 @@ dependencies:
   retrofit: ^4.9.2
   logger: ^2.0.0
 
-  # Maps y Ubicación (SOLO lo esencial por ahora)
-  google_maps_flutter: ^2.14.0
-  geolocator: ^14.0.2
+  # Maps - OPENSTREETMAP (gratuito, sin tarjeta)
+  flutter_map: ^6.1.0
+  latlong2: ^0.9.0
+  geolocator: ^11.0.1
   geocoding: ^4.0.0
+  
+  # Widgets comunes que necesitaremos
+  cached_network_image: ^3.3.0
+  path_provider: ^2.1.1
+  
+  # Para manejar rutas
+  flutter_polyline_points: ^3.0.0
   
   # Storage
   shared_preferences: ^2.2.2

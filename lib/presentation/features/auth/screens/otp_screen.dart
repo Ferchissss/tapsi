@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../home/screens/home_screen.dart'; 
 import 'package:flutter/material.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
@@ -24,6 +25,7 @@ class _OTPScreenState extends State<OTPScreen> {
   bool _isLoading = false;
   bool _isResendEnabled = false;
   int _resendSeconds = 60;
+  Timer? _timer;
 
   @override
   void initState() {
@@ -33,6 +35,7 @@ class _OTPScreenState extends State<OTPScreen> {
 
   @override
   void dispose() {
+    _timer?.cancel();
     _otpController.dispose();
     super.dispose();
   }
@@ -64,11 +67,10 @@ class _OTPScreenState extends State<OTPScreen> {
       // TODO: Integrar verificación real con Firebase
       
       // Navegar a home
-      Navigator.pushReplacement(
+      Navigator.pushNamedAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (context) => HomeScreen(),
-        ),
+        '/home',
+        (route) => false,
       );
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(

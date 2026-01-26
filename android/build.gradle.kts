@@ -1,3 +1,16 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    
+    dependencies {
+        classpath("com.google.gms:google-services:4.4.1")
+        // Asegúrate de que también tengas el gradle plugin de Flutter
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24")
+    }   
+}
+
 allprojects {
     repositories {
         google()

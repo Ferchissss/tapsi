@@ -1,68 +1,107 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:tapsi/presentation/features/auth/screens/otp_screen.dart';
 
+import 'core/services/storage_service.dart';
+import 'core/services/location_service.dart';
 import 'core/theme/theme_manager.dart';
-import 'presentation/features/home/screens/home_screen.dart';
+import 'presentation/features/auth/cubit/auth_cubit.dart';
+import 'presentation/features/home/cubit/home_cubit.dart';
 import 'presentation/features/auth/screens/login_screen.dart';
-
-import 'core/theme/app_theme.dart';
-import 'core/constants/colors.dart';
-import 'core/constants/text_styles.dart';
-import 'presentation/features/auth/screens/otp_screen.dart'; 
+import 'presentation/features/auth/screens/otp_screen.dart';
+import 'presentation/features/home/screens/home_screen.dart';
+import 'presentation/features/home/screens/search_screen.dart';
+import 'presentation/widgets/common/loading_indicator.dart';
 
 class App extends StatelessWidget {
   const App({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ThemeManager>(
-      builder: (context, themeManager, child) {
-        return MaterialApp(
+    final storageService = Provider.of<StorageService>(context);
+    final themeManager = Provider.of<ThemeManager>(context);
+    
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: storageService),
+        RepositoryProvider(create: (_) => LocationService()),
+      ],
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (context) => AuthCubit(
+              storageService: storageService,
+            ),
+          ),
+        ],
+        child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: themeManager.getCurrentTheme(context),
           home: const AppContent(),
-        );
-      },
+          routes: {
+            '/login': (context) => const LoginScreen(),
+            '/otp': (context) {
+              final args = ModalRoute.of(context)!.settings.arguments as Map?;
+              return OTPScreen(phoneNumber: args?['phone'] ?? '');
+            },
+            '/home': (context) => BlocProvider(
+                  create: (context) => HomeCubit(
+                    locationService: context.read<LocationService>(),
+                  ),
+                  child: const HomeScreen(),
+                ),
+            '/search': (context) => const SearchScreen(),
+          },
+        ),
+      ),
     );
   }
 }
 
-class AppContent extends StatefulWidget {
+class AppContent extends StatelessWidget {
   const AppContent({super.key});
 
   @override
-  State<AppContent> createState() => _AppContentState();
-}
-
-class _AppContentState extends State<AppContent> {
-  bool _isLoading = true;
-  bool _isLoggedIn = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _initializeApp();
-  }
-
-  Future<void> _initializeApp() async {
-    // Simular carga inicial
-    await Future.delayed(const Duration(seconds: 2));
-    
-    // TODO: Aquí irá la lógica para verificar si el usuario está logueado
-    // Por ahora, siempre vamos a login
-    setState(() {
-      _isLoading = false;
-      _isLoggedIn = false;
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const SplashScreen();
-    }
-    
-    return _isLoggedIn ? const HomeScreen() : const LoginScreen();
+    return FutureBuilder(
+      future: Firebase.initializeApp(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done) {
+          return BlocBuilder<AuthCubit, AuthState>(
+            builder: (context, state) {
+              if (state is AuthLoading || state is AuthInitial) {
+                return const SplashScreen();
+              } else if (state is AuthAuthenticated) {
+                return BlocProvider(
+                  create: (context) => HomeCubit(
+                    locationService: context.read<LocationService>(),
+                  ),
+                  child: const HomeScreen(),
+                );
+              } else if (state is AuthUnauthenticated) {
+                return const LoginScreen();
+              } else if (state is VerificationCodeSent) {
+                return OTPScreen(phoneNumber: state.phone);
+              } else if (state is AuthError) {
+                return const LoginScreen();
+              } else {
+                return const Scaffold(
+                  body: LoadingIndicator(),
+                );
+              }
+            },
+          );
+        }
+        
+        return const Scaffold(
+          body: Center(
+            child: CircularProgressIndicator(),
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -71,27 +110,30 @@ class SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     
     return Scaffold(
-      backgroundColor: isDark 
-          ? AppColors.darkBackground 
-          : AppColors.lightBackground,
+      backgroundColor: isDarkMode 
+          ? const Color(0xFF121212) 
+          : Colors.white,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Logo temporal
+            // Logo
             Container(
               width: 120,
               height: 120,
               decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF854D63), Color(0xFFA06D7F)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withOpacity(0.3),
+                    color: const Color(0xFF854D63).withOpacity(0.3),
                     blurRadius: 16,
                     spreadRadius: 2,
                   ),
@@ -106,31 +148,23 @@ class SplashScreen extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               'Tapsi',
-              style: AppTextStyles.h1.copyWith(
-                color: isDark 
-                    ? AppColors.darkTextPrimary 
-                    : AppColors.primary,
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+                color: isDarkMode ? Colors.white : const Color(0xFF1F1F1F),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'Tu viaje, seguro y rápido',
-              style: AppTextStyles.caption.copyWith(
-                color: isDark 
-                    ? AppColors.darkTextSecondary 
-                    : AppColors.lightTextSecondary,
+              style: TextStyle(
+                fontSize: 14,
+                color: isDarkMode ? Colors.white70 : Colors.grey[700],
               ),
             ),
             const SizedBox(height: 48),
-            SizedBox(
-              width: 40,
-              height: 40,
-              child: CircularProgressIndicator(
-                strokeWidth: 3,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  AppColors.primary,
-                ),
-              ),
+            const CircularProgressIndicator(
+              color: Color(0xFF854D63),
             ),
           ],
         ),
