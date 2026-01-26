@@ -10,6 +10,7 @@ import 'package:tapsi/data/models/location_model.dart';
 import 'package:tapsi/presentation/features/home/cubit/home_cubit.dart';
 import 'package:tapsi/presentation/widgets/common/loading_indicator.dart';
 import 'package:tapsi/presentation/widgets/custom/open_street_map.dart';
+import 'package:tapsi/presentation/features/home/screens/search_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -41,7 +42,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _goToSearch() {
-    Navigator.pushNamed(context, '/search');
+    final cubit = context.read<HomeCubit>();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => BlocProvider.value(
+          value: cubit,
+          child: SearchScreen(),
+        ),
+      ),
+    );
   }
 
   Widget _buildErrorState(HomeError state) {
