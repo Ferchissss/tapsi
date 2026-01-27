@@ -1,4 +1,6 @@
 import 'package:tapsi/core/constants/app_routes.dart';
+import 'package:flutter_bloc/flutter_bloc.dart'; 
+import 'package:tapsi/presentation/features/auth/cubit/auth_cubit.dart'; 
 import 'dart:async';
 import '../../home/screens/home_screen.dart'; 
 import 'package:flutter/material.dart';
@@ -42,46 +44,72 @@ class _OTPScreenState extends State<OTPScreen> {
   }
 
   void _startTimer() {
-    Future.delayed(const Duration(seconds: 1), () {
-      if (_resendSeconds > 0) {
-        setState(() => _resendSeconds--);
-        _startTimer();
-      } else {
-        setState(() => _isResendEnabled = true);
+    _timer?.cancel(); // Cancela timer anterior
+    
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
       }
+      
+      setState(() {
+        if (_resendSeconds > 0) {
+          _resendSeconds--;
+        } else {
+          _isResendEnabled = true;
+          timer.cancel();
+        }
+      });
     });
   }
 
   Future<void> _handleVerify() async {
+    // Si el widget no existe, no hacer nada
+    if (!mounted) {
+      return;
+    }
+    
     final otpError = Validators.validateOTP(_otpController.text);
     if (otpError != null) {
-      Helpers.showSnackBar(context, otpError, isError: true);
+      if (mounted) {
+        Helpers.showSnackBar(context, otpError, isError: true);
+      }
       return;
     }
 
-    setState(() => _isLoading = true);
-
+    // Verificar nuevamente si mounted
+    if (!mounted) return;
+    
+    // Usar un enfoque diferente para setState
     try {
-      // Simular verificación
-      await Future.delayed(const Duration(seconds: 2));
+      // Hacer setState solo si mounted
+      if (mounted) {
+        setState(() {
+          _isLoading = true;
+        });
+      }
       
-      // TODO: Integrar verificación real con Firebase
+      final authCubit = BlocProvider.of<AuthCubit>(context);
+      await authCubit.verifyCode(_otpController.text, widget.phoneNumber);
       
-      // Navegar a home
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        AppRoutes.home,
-        (route) => false,
-      );
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
     } finally {
-      setState(() => _isLoading = false);
+      // Solo hacer setState si el widget sigue existiendo
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+        }
+      });
     }
   }
 
@@ -161,7 +189,13 @@ class _OTPScreenState extends State<OTPScreen> {
               animationDuration: const Duration(milliseconds: 300),
               enableActiveFill: true,
               onChanged: (value) {},
-              onCompleted: (value) => _handleVerify(),
+              onCompleted: (value) {
+                Future.delayed(Duration.zero, () {
+                  if (mounted) {
+                    _handleVerify();
+                  }
+                });
+              },
             ),
             
             const SizedBox(height: 32),
@@ -196,7 +230,13 @@ class _OTPScreenState extends State<OTPScreen> {
               width: double.infinity,
               height: 56,
               child: ElevatedButton(
-                onPressed: _isLoading ? null : _handleVerify,
+                onPressed: _isLoading ? null : () {
+                  Future.delayed(Duration.zero, () {
+                    if (mounted) {
+                      _handleVerify();
+                    }
+                  });
+                },
                 style: ElevatedButton.styleFrom(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
+import 'package:tapsi/core/services/api_service.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_manager.dart';
@@ -15,6 +16,8 @@ void main() async {
   
   final storageService = StorageService();
   await storageService.init();
+
+  final apiService = ApiService(storageService);
     
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
@@ -29,6 +32,9 @@ void main() async {
         ),
         Provider<StorageService>(
           create: (_) => storageService,
+        ),
+        Provider<ApiService>(
+          create: (_) => apiService,
         ),
       ],
       child: const MyApp(),

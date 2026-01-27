@@ -9,8 +9,8 @@ class Validators {
     // Eliminar espacios y caracteres especiales
     final phone = value.replaceAll(RegExp(r'[^\d+]'), '');
     
-    if (phone.length < 9) {
-      return 'El teléfono debe tener al menos 9 dígitos';
+    if (phone.length < 8) {
+      return 'El teléfono debe tener al menos 8 dígitos';
     }
     
     return null;

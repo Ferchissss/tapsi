@@ -2,6 +2,8 @@ import 'package:tapsi/core/constants/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:country_code_picker/country_code_picker.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tapsi/presentation/features/auth/cubit/auth_cubit.dart'; 
 
 import '../../../../core/constants/colors.dart';
 import '../../../../core/constants/text_styles.dart';
@@ -19,7 +21,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
-  String _countryCode = '+51'; // Perú por defecto
+  String _countryCode = '+591'; // Perú por defecto
   bool _isLoading = false;
 
   @override
@@ -30,21 +32,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
-
+    
     setState(() => _isLoading = true);
-
+    
     try {
-      // Simular envío de código
-      await Future.delayed(const Duration(seconds: 2));
-      
       final phoneNumber = '$_countryCode${_phoneController.text}';
       
-      // Navegar a pantalla OTP
-      Navigator.pushNamed(
-        context,
-        AppRoutes.otp,
-        arguments: {'phone': phoneNumber},
-      );
+      // LLAMAR AL CUBIT
+      final authCubit = context.read<AuthCubit>();
+      await authCubit.sendVerificationCode(phoneNumber);
+      
+      // La navegación la maneja el cubit
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -53,7 +51,9 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -122,11 +122,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: CountryCodePicker(
                       onChanged: (country) {
                         setState(() {
-                          _countryCode = country.dialCode ?? '+51';
+                          _countryCode = country.dialCode ?? '+591';
                         });
                       },
-                      initialSelection: 'PE',
-                      favorite: ['PE', 'MX', 'CO', 'AR', 'ES'],
+                      initialSelection: 'BO',
+                      favorite: ['BO', 'MX', 'PE', 'AR', 'BR'],
                       showCountryOnly: false,
                       showOnlyCountryWhenClosed: false,
                       alignLeft: false,
@@ -154,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       decoration: InputDecoration(
                         labelText: 'Número de teléfono',
-                        hintText: '999 999 999',
+                        hintText: '99 99 99 99',
                       ),
                       validator: Validators.validatePhone,
                     ),

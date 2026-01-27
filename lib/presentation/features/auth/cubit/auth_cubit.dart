@@ -33,7 +33,6 @@ class AuthCubit extends Cubit<AuthState> {
       final userJson = await _storageService.getUser();
       
       if (token != null && userJson != null) {
-        // ✅ NUEVO: Usar backend REAL en lugar de Firebase
         try {
           final result = await _apiService.verifyToken();
           
@@ -51,21 +50,12 @@ class AuthCubit extends Cubit<AuthState> {
             return;
           }
         } catch (e) {
-          print('Error verificando token con backend: $e');
+          // Token inválido o error
         }
         
-        // Fallback a Firebase si el backend falla
-        final currentUser = _firebaseAuth.currentUser;
+        await _storageService.clearAll();
+        emit(AuthUnauthenticated());
         
-        if (currentUser != null) {
-          final userMap = jsonDecode(userJson) as Map<String, dynamic>;
-          final user = UserModel.fromJson(userMap);
-          emit(AuthAuthenticated(user: user));
-        } else {
-          // Token expirado
-          await _storageService.clearAll();
-          emit(AuthUnauthenticated());
-        }
       } else {
         emit(AuthUnauthenticated());
       }
@@ -78,116 +68,60 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthLoading());
     
     try {
-      // ✅ NUEVO: Usar backend REAL
+      // ✅ SOLO usar backend REAL
       final result = await _apiService.sendVerificationCode(phone);
       
       if (result['success'] == true) {
         emit(VerificationCodeSent(phone: phone));
       } else {
-        // Fallback a Firebase si el backend falla
-        await _firebaseAuth.verifyPhoneNumber(
-          phoneNumber: phone,
-          verificationCompleted: (PhoneAuthCredential credential) async {
-            await _signInWithCredential(credential);
-          },
-          verificationFailed: (FirebaseAuthException e) {
-            emit(AuthError(message: _getErrorMessage(e)));
-          },
-          codeSent: (String verificationId, int? resendToken) {
-            _verificationId = verificationId;
-            emit(VerificationCodeSent(phone: phone));
-          },
-          codeAutoRetrievalTimeout: (String verificationId) {
-            _verificationId = verificationId;
-          },
-          timeout: const Duration(seconds: 60),
-        );
+        emit(AuthError(message: result['error'] ?? 'Error al enviar código'));
       }
     } catch (e) {
-      // Si falla el backend, intenta con Firebase
-      await _firebaseAuth.verifyPhoneNumber(
-        phoneNumber: phone,
-        verificationCompleted: (PhoneAuthCredential credential) async {
-          await _signInWithCredential(credential);
-        },
-        verificationFailed: (FirebaseAuthException e) {
-          emit(AuthError(message: 'Error: ${e.message}'));
-        },
-        codeSent: (String verificationId, int? resendToken) {
-          _verificationId = verificationId;
-          emit(VerificationCodeSent(phone: phone));
-        },
-        codeAutoRetrievalTimeout: (String verificationId) {
-          _verificationId = verificationId;
-        },
-        timeout: const Duration(seconds: 60),
-      );
+      emit(AuthError(message: 'Error: $e'));
     }
   }
 
-  Future<void> verifyCode(String code) async {
+  Future<void> verifyCode(String code, String phone) async {
     emit(AuthLoading());
     
     try {
-      // Obtener phone del estado actual
-      final currentState = state;
-      String phone = '';
       
-      if (currentState is VerificationCodeSent) {
-        phone = currentState.phone;
-      } else {
-        throw Exception('Phone no disponible');
-      }
-
-      // ✅ NUEVO: Intentar con backend REAL primero
-      try {
-        final result = await _apiService.verifyCode(phone, code);
+      final result = await _apiService.verifyCode(phone, code);
+            
+      if (result['success'] == true) {
+        final data = result['data'];
+        final token = data['token'];
+        final userData = data['user'];
         
-        if (result['success'] == true) {
-          final data = result['data'];
-          final token = data['token'];
-          final userData = data['user'];
-          
-          // Guardar token
-          await _storageService.saveToken(token ?? '');
+        // Guardar token
+        await _storageService.saveToken(token ?? '');
 
-          // Crear usuario
-          final user = UserModel(
-            id: userData['id'],
-            name: userData['name'],
-            phone: userData['phone'],
-            email: userData['email'],
-            photoUrl: userData['photoUrl'],
-            createdAt: DateTime.parse(userData['createdAt'] ?? DateTime.now().toIso8601String()),
-          );
+        // Crear usuario
+        final user = UserModel(
+          id: userData['id'],
+          name: userData['name'],
+          phone: userData['phone'],
+          email: userData['email'],
+          photoUrl: userData['photoUrl'],
+          createdAt: DateTime.parse(userData['createdAt'] ?? DateTime.now().toIso8601String()),
+        );
 
-          await _storageService.saveUser(user.toJson().toString());
+        final userJson = jsonEncode(user.toJson());
+        await _storageService.saveUser(userJson);
 
-          // Verificar si necesita completar perfil
-          if (userData['isNewUser'] == true || userData['name'] == '' || userData['name'] == null) {
-            emit(ProfileSetupRequired(
-              phone: phone,
-            ));
-          } else {
-            emit(AuthAuthenticated(user: user));
-          }
-          return;
+        // Verificar si necesita completar perfil
+        final isNewUser = userData['isNewUser'] == true;
+        final name = userData['name'] as String;
+        final nameIsEmpty = name.isEmpty || name == 'Usuario ${phone.substring(phone.length - 4)}';
+                
+        if (isNewUser || nameIsEmpty) {
+          emit(ProfileSetupRequired(phone: phone));
+        } else {
+          emit(AuthAuthenticated(user: user));
         }
-      } catch (backendError) {
-        print('Error con backend, usando Firebase: $backendError');
+      } else {
+        emit(AuthError(message: result['error'] ?? 'Código inválido'));
       }
-
-      // Fallback a Firebase si el backend falla
-      if (_verificationId == null) {
-        throw Exception('ID de verificación no disponible');
-      }
-      
-      final credential = PhoneAuthProvider.credential(
-        verificationId: _verificationId!,
-        smsCode: code,
-      );
-      
-      await _signInWithCredential(credential);
     } catch (e) {
       emit(AuthError(message: 'Error al verificar el código: $e'));
     }
@@ -241,32 +175,35 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthLoading());
     
     try {
-      final currentUser = _firebaseAuth.currentUser;
       
-      if (currentUser == null) {
-        throw Exception('Usuario no autenticado');
+      // Obtener usuario actual del storage
+      final userJson = await _storageService.getUser();
+      
+      if (userJson == null) {
+        print('❌ ERROR: userJson es null');
+        throw Exception('Usuario no encontrado en storage');
       }
+            
+      final userMap = jsonDecode(userJson) as Map<String, dynamic>;
       
-      // Actualizar en Firebase
-      await currentUser.updateDisplayName(name);
-      if (email != null && email.isNotEmpty) {
-        // TODO: Actualizar email si es necesario
-      }
-      
-      // Actualizar nuestro modelo
+      // Actualizar usuario
       final updatedUser = UserModel(
-        id: currentUser.uid,
+        id: userMap['id'],
         name: name,
-        phone: currentUser.phoneNumber ?? '',
-        email: email ?? currentUser.email,
-        photoUrl: currentUser.photoURL,
-        createdAt: DateTime.now(),
+        phone: userMap['phone'],
+        email: email ?? userMap['email'],
+        photoUrl: userMap['photoUrl'],
+        createdAt: DateTime.parse(userMap['createdAt']),
         updatedAt: DateTime.now(),
       );
       
+      // Guardar usuario actualizado
       await _storageService.saveUser(updatedUser.toJson().toString());
+      print('💾 Usuario guardado en storage');
       
+      // Ir al Home
       emit(AuthAuthenticated(user: updatedUser));
+      
     } catch (e) {
       emit(AuthError(message: 'Error al completar perfil: $e'));
     }

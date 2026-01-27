@@ -4,7 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:tapsi/presentation/features/auth/screens/otp_screen.dart';
 import 'package:tapsi/core/constants/app_routes.dart';
-
+import 'package:tapsi/core/constants/colors.dart'; 
+import 'package:tapsi/presentation/features/auth/screens/profile_setup_screen.dart';
 import 'core/services/api_service.dart';
 import 'core/services/storage_service.dart';
 import 'core/services/location_service.dart';
@@ -17,20 +18,20 @@ import 'presentation/features/home/screens/home_screen.dart';
 import 'presentation/features/home/screens/search_screen.dart';
 import 'presentation/widgets/common/loading_indicator.dart';
 
+
 class App extends StatelessWidget {
   const App({super.key});
 
   @override
   Widget build(BuildContext context) {
     final storageService = Provider.of<StorageService>(context);
+    final apiService = Provider.of<ApiService>(context);
     final themeManager = Provider.of<ThemeManager>(context);
     
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider.value(value: storageService),
-        RepositoryProvider(
-          create: (context) => ApiService(storageService),
-        ),
+        RepositoryProvider.value(value: apiService),
         RepositoryProvider(create: (_) => LocationService()),
       ],
       child: MultiBlocProvider(
@@ -38,7 +39,7 @@ class App extends StatelessWidget {
           BlocProvider(
             create: (context) => AuthCubit(
               storageService: storageService,
-              apiService: context.read<ApiService>(),
+              apiService: apiService,
             ),
           ),
         ],
@@ -75,29 +76,43 @@ class AppContent extends StatelessWidget {
       future: Firebase.initializeApp(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.done) {
-          return BlocBuilder<AuthCubit, AuthState>(
-            builder: (context, state) {
-              if (state is AuthLoading || state is AuthInitial) {
-                return const SplashScreen();
-              } else if (state is AuthAuthenticated) {
-                return BlocProvider(
-                  create: (context) => HomeCubit(
-                    locationService: context.read<LocationService>(),
+          return BlocListener<AuthCubit, AuthState>(
+            listener: (context, state) {
+              if (state is AuthError) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.message),
+                    backgroundColor: AppColors.error,
                   ),
-                  child: const HomeScreen(),
-                );
-              } else if (state is AuthUnauthenticated) {
-                return const LoginScreen();
-              } else if (state is VerificationCodeSent) {
-                return OTPScreen(phoneNumber: state.phone);
-              } else if (state is AuthError) {
-                return const LoginScreen();
-              } else {
-                return const Scaffold(
-                  body: LoadingIndicator(),
                 );
               }
             },
+            child: BlocBuilder<AuthCubit, AuthState>(
+              builder: (context, state) {
+                if (state is AuthLoading || state is AuthInitial) {
+                  return const SplashScreen();
+                } else if (state is AuthAuthenticated) {
+                  return BlocProvider(
+                    create: (context) => HomeCubit(
+                      locationService: context.read<LocationService>(),
+                    ),
+                    child: const HomeScreen(),
+                  );
+                } else if (state is AuthUnauthenticated) {
+                  return const LoginScreen();
+                } else if (state is VerificationCodeSent) {
+                  return OTPScreen(phoneNumber: state.phone);
+                } else if (state is ProfileSetupRequired) {
+                  return ProfileSetupScreen(phone: state.phone);
+                } else if (state is AuthError) {
+                  return const LoginScreen();
+                } else {
+                  return const Scaffold(
+                    body: LoadingIndicator(),
+                  );
+                }
+              },
+            ),
           );
         }
         
@@ -120,35 +135,32 @@ class SplashScreen extends StatelessWidget {
     
     return Scaffold(
       backgroundColor: isDarkMode 
-          ? const Color(0xFF121212) 
-          : Colors.white,
+          ? AppColors.darkBackground // ← CAMBIADO
+          : AppColors.lightBackground, // ← CAMBIADO
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Logo
             Container(
               width: 120,
               height: 120,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF854D63), Color(0xFFA06D7F)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                gradient: AppColors.primaryGradient,
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF854D63).withOpacity(0.3),
+                    color: AppColors.primary.withOpacity(0.3),
                     blurRadius: 16,
                     spreadRadius: 2,
                   ),
                 ],
               ),
-              child: const Icon(
-                Icons.directions_car,
-                color: Colors.white,
-                size: 60,
+              child: ClipRRect(  // ← NUEVO: ClipRRect para bordes redondeados
+                borderRadius: BorderRadius.circular(24),
+                child: Image.asset(
+                  'assets/images/logo.jfif',  // ← AQUÍ PONES LA RUTA DE TU LOGO
+                  fit: BoxFit.cover,  // ← Ajusta la imagen al contenedor
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -157,7 +169,9 @@ class SplashScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
-                color: isDarkMode ? Colors.white : const Color(0xFF1F1F1F),
+                color: isDarkMode 
+                    ? AppColors.darkTextPrimary // ← CAMBIADO
+                    : AppColors.lightTextPrimary, // ← CAMBIADO
               ),
             ),
             const SizedBox(height: 8),
@@ -165,12 +179,14 @@ class SplashScreen extends StatelessWidget {
               'Tu viaje, seguro y rápido',
               style: TextStyle(
                 fontSize: 14,
-                color: isDarkMode ? Colors.white70 : Colors.grey[700],
+                color: isDarkMode 
+                    ? AppColors.darkTextSecondary // ← CAMBIADO
+                    : AppColors.lightTextSecondary, // ← CAMBIADO
               ),
             ),
             const SizedBox(height: 48),
             const CircularProgressIndicator(
-              color: Color(0xFF854D63),
+              color: AppColors.primary, // ← CAMBIADO
             ),
           ],
         ),
