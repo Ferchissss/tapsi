@@ -112,10 +112,14 @@ class AuthCubit extends Cubit<AuthState> {
         // Verificar si necesita completar perfil
         final isNewUser = userData['isNewUser'] == true;
         final name = userData['name'] as String;
-        final nameIsEmpty = name.isEmpty || name == 'Usuario ${phone.substring(phone.length - 4)}';
+        final phoneFromUser = userData['phone'] as String;
+
+        // Verificar si el nombre es el por defecto (misma lógica que el backend)
+        final defaultName = 'Usuario ${phoneFromUser.substring(phoneFromUser.length - 4)}';
+        final nameIsDefault = name == defaultName;
                 
-        if (isNewUser || nameIsEmpty) {
-          emit(ProfileSetupRequired(phone: phone));
+        if (isNewUser || nameIsDefault) {
+          emit(ProfileSetupRequired(phone: phoneFromUser));
         } else {
           emit(AuthAuthenticated(user: user));
         }
@@ -175,36 +179,49 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthLoading());
     
     try {
+      print('📝 Llamando al backend para actualizar perfil...');
       
-      // Obtener usuario actual del storage
-      final userJson = await _storageService.getUser();
-      
-      if (userJson == null) {
-        print('❌ ERROR: userJson es null');
-        throw Exception('Usuario no encontrado en storage');
-      }
-            
-      final userMap = jsonDecode(userJson) as Map<String, dynamic>;
-      
-      // Actualizar usuario
-      final updatedUser = UserModel(
-        id: userMap['id'],
-        name: name,
-        phone: userMap['phone'],
-        email: email ?? userMap['email'],
-        photoUrl: userMap['photoUrl'],
-        createdAt: DateTime.parse(userMap['createdAt']),
-        updatedAt: DateTime.now(),
+      // 1. PRIMERO: Llamar al backend para actualizar en la base de datos
+      final response = await _apiService.post(
+        '/api/v1/auth/complete-profile',  // ¡LLAMA AL BACKEND!
+        data: {
+          'name': name,
+          if (email != null && email.isNotEmpty) 'email': email,
+        },
+        requiresAuth: true,  // Necesita token
       );
       
-      // Guardar usuario actualizado
-      await _storageService.saveUser(updatedUser.toJson().toString());
-      print('💾 Usuario guardado en storage');
-      
-      // Ir al Home
-      emit(AuthAuthenticated(user: updatedUser));
+      if (response['success'] == true) {
+        print('✅ Backend actualizado correctamente');
+        
+        // 2. Obtener el usuario actualizado del backend
+        final updatedUserData = response['data']['user'];
+        
+        // 3. Crear objeto UserModel con los datos actualizados
+        final updatedUser = UserModel(
+          id: updatedUserData['id'],
+          name: updatedUserData['name'],
+          phone: updatedUserData['phone'],
+          email: updatedUserData['email'],
+          photoUrl: updatedUserData['photoUrl'],
+          createdAt: DateTime.parse(updatedUserData['createdAt'] ?? DateTime.now().toIso8601String()),
+          updatedAt: DateTime.now(),
+        );
+        
+        // 4. Guardar en storage local
+        await _storageService.saveUser(updatedUser.toJson().toString());
+        print('💾 Usuario guardado en storage');
+        
+        // 5. Ir al Home
+        emit(AuthAuthenticated(user: updatedUser));
+        
+      } else {
+        print('❌ Error del backend: ${response['error']}');
+        emit(AuthError(message: response['error'] ?? 'Error al completar perfil'));
+      }
       
     } catch (e) {
+      print('❌ Error en completeProfile: $e');
       emit(AuthError(message: 'Error al completar perfil: $e'));
     }
   }
