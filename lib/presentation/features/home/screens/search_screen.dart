@@ -1,3 +1,4 @@
+// lib/presentation/features/home/screens/search_screen.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,6 +9,10 @@ import 'package:tapsi/core/services/location_service.dart';
 import 'package:tapsi/data/models/location_model.dart';
 import 'package:tapsi/presentation/features/home/cubit/home_cubit.dart';
 import 'package:tapsi/presentation/widgets/common/empty_state.dart';
+
+// 🆕 AGREGAR ESTE IMPORT
+import 'package:provider/provider.dart';
+import 'package:tapsi/core/services/offline_service.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -23,18 +28,36 @@ class _SearchScreenState extends State<SearchScreen> {
   List<LocationModel> _searchResults = [];
   bool _isSearching = false;
   bool _showRecentSearches = true;
+  
+  // 🆕 AGREGAR ESTA VARIABLE
+  late OfflineService _offlineService;
 
   @override
   void initState() {
     super.initState();
     _searchFocusNode.requestFocus();
+    
+    // 🆕 AGREGAR ESTAS 2 LÍNEAS
+    // Obtener el OfflineService del Provider
+    _offlineService = Provider.of<OfflineService>(
+      context,
+      listen: false
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    _debounceTimer?.cancel();
+    super.dispose();
   }
 
   void _onSearchChanged() {
     if (_debounceTimer != null) {
       _debounceTimer!.cancel();
     }
-
+    
     _debounceTimer = Timer(const Duration(milliseconds: 500), () async {
       final query = _searchController.text.trim();
       
@@ -46,13 +69,38 @@ class _SearchScreenState extends State<SearchScreen> {
         });
         return;
       }
-
+      
       setState(() {
         _isSearching = true;
         _showRecentSearches = false;
       });
 
       try {
+        // 🆕 PRIMERO: Intentar obtener desde caché
+        final cachedKey = 'search_${query.toLowerCase().replaceAll(' ', '_')}';
+        
+        // Usar el OfflineService para obtener datos cacheados
+        // Nota: getWithCache necesita una URL real, así que lo adaptamos
+        try {
+          // Esto es un ejemplo - adapta según tu implementación real
+          // Si tu OfflineService tiene un método para cache genérico, úsalo
+          final cachedData = await _getCachedSearch(query);
+          
+          if (cachedData != null && cachedData.isNotEmpty) {
+            print('🔍 Encontrado en caché: $query');
+            
+            setState(() {
+              _searchResults = cachedData;
+              _isSearching = false;
+            });
+            return; // Salir porque ya tenemos resultados
+          }
+        } catch (e) {
+          print('❌ Error con caché: $e');
+          // Continuar con búsqueda normal si falla la caché
+        }
+
+        // 🆕 SI NO HAY CACHÉ: Buscar normalmente
         final locationService = LocationService();
         final places = await locationService.searchAddress(query);
         
@@ -65,12 +113,19 @@ class _SearchScreenState extends State<SearchScreen> {
             placeId: 'search_${place.latitude}_${place.longitude}',
           );
         }).toList();
-
+        
+        // 🆕 GUARDAR EN CACHÉ para próxima vez
+        if (results.isNotEmpty) {
+          _saveSearchToCache(query, results);
+        }
+        
         setState(() {
           _searchResults = results;
           _isSearching = false;
         });
+
       } catch (e) {
+        print('❌ Error en búsqueda: $e');
         setState(() {
           _isSearching = false;
           _searchResults = [];
@@ -79,11 +134,49 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
+  // 🆕 AGREGAR ESTE MÉTODO PARA OBTENER DE CACHÉ
+  Future<List<LocationModel>?> _getCachedSearch(String query) async {
+    try {
+      // Generar una key única para esta búsqueda
+      final cacheKey = 'search_cache_${query.hashCode}';
+      
+      // Intenta obtener del OfflineService si tiene método para cache genérica
+      // Si no, usa StorageService directamente
+      // Esto es un ejemplo - adapta según tu implementación
+      return null; // Por ahora devolvemos null, lo implementaremos después
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // 🆕 AGREGAR ESTE MÉTODO PARA GUARDAR EN CACHÉ
+  Future<void> _saveSearchToCache(String query, List<LocationModel> results) async {
+    try {
+      // Convertir resultados a algo guardable
+      final resultsJson = results.map((location) => location.toJson()).toList();
+      
+      final cacheData = {
+        'query': query,
+        'results': resultsJson,
+        'timestamp': DateTime.now().toIso8601String(),
+      };
+      
+      // Usar OfflineService para guardar
+      await _offlineService.addToOfflineQueue(
+        method: 'CACHE',
+        path: 'search_cache',
+        data: cacheData,
+        requestId: 'search_${query.hashCode}',
+      );
+      
+      print('💾 Búsqueda guardada en caché: $query (${results.length} resultados)');
+    } catch (e) {
+      print('❌ Error guardando búsqueda en caché: $e');
+    }
+  }
+
   void _selectLocation(LocationModel location) {
-    // Actualizar en el home cubit
     context.read<HomeCubit>().selectLocation(location);
-    
-    // Navegar de regreso al home
     Navigator.pop(context);
   }
 
@@ -134,7 +227,7 @@ class _SearchScreenState extends State<SearchScreen> {
         child: CircularProgressIndicator(),
       );
     }
-
+    
     if (_searchResults.isEmpty && _searchController.text.isNotEmpty) {
       return const EmptyState(
         title: 'No se encontraron resultados',
@@ -142,7 +235,7 @@ class _SearchScreenState extends State<SearchScreen> {
         icon: Icons.search_off,
       );
     }
-
+    
     return ListView.builder(
       itemCount: _searchResults.length,
       itemBuilder: (context, index) {
@@ -161,7 +254,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('Buscar destino'),
@@ -198,17 +291,17 @@ class _SearchScreenState extends State<SearchScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 filled: true,
-                fillColor: isDark 
-                    ? AppColors.darkSurface 
+                fillColor: isDark
+                    ? AppColors.darkSurface
                     : AppColors.lightSurface,
               ),
               onChanged: (_) => _onSearchChanged(),
             ),
           ),
-
+          
           // Lista de resultados o búsquedas recientes
           Expanded(
-            child: _showRecentSearches 
+            child: _showRecentSearches
                 ? ListView(
                     children: [
                       // Ubicación actual
@@ -237,13 +330,5 @@ class _SearchScreenState extends State<SearchScreen> {
         ],
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    _searchFocusNode.dispose();
-    _debounceTimer?.cancel();
-    super.dispose();
   }
 }

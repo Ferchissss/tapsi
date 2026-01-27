@@ -1,44 +1,72 @@
+// lib/main.dart
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
+import 'package:tapsi/app.dart';
 import 'package:tapsi/core/services/api_service.dart';
+import 'package:tapsi/core/services/storage_service.dart';
 import 'package:tapsi/core/services/socket_service.dart';
-
-import 'core/theme/app_theme.dart';
-import 'core/theme/theme_manager.dart';
-import 'core/services/storage_service.dart';
-import 'app.dart';
+import 'package:tapsi/core/services/cache_service.dart';
+import 'package:tapsi/core/services/offline_service.dart';
+import 'package:tapsi/core/providers/app_provider.dart';
+import 'package:tapsi/core/theme/theme_manager.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
   await dotenv.load(fileName: ".env");
   
-  final storageService = StorageService();
-  await storageService.init();
-
-  final apiService = ApiService(storageService);
-    
+  // Configuración de orientación
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
   
+  // Status bar transparente
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+  ));
+  
+  // Inicializar servicios
+  final storageService = StorageService();
+  await storageService.init();
+  
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          create: (_) => ThemeManager(storageService),
-        ),
+        // Servicios
         Provider<StorageService>(
           create: (_) => storageService,
         ),
         Provider<ApiService>(
-          create: (_) => apiService,
+          create: (context) => ApiService(context.read<StorageService>()),
         ),
         Provider<SocketService>(
-          create: (_) => SocketService(storageService),
+          create: (context) => SocketService(context.read<StorageService>()),
+        ),
+        Provider<CacheService>(
+          create: (context) => CacheService(context.read<StorageService>()),
+        ),
+        Provider<OfflineService>(
+          create: (context) => OfflineService(
+            apiService: context.read<ApiService>(),
+            storageService: context.read<StorageService>(),
+          ),
+        ),
+        
+        // Proveedores de estado
+        ChangeNotifierProvider<ThemeManager>(
+          create: (context) => ThemeManager(context.read<StorageService>()),
+        ),
+        ChangeNotifierProvider<AppProvider>(
+          create: (context) => AppProvider(
+            storageService: context.read<StorageService>(),
+            apiService: context.read<ApiService>(),
+            socketService: context.read<SocketService>(),
+            offlineService: context.read<OfflineService>(),
+          ),
         ),
       ],
       child: const MyApp(),
@@ -54,11 +82,9 @@ class MyApp extends StatelessWidget {
     return Consumer<ThemeManager>(
       builder: (context, themeManager, child) {
         return MaterialApp(
-          title: dotenv.get('APP_NAME', fallback: 'Tapsi'),
+          title: 'Tapsi',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: themeManager.themeMode,
+          theme: themeManager.getCurrentTheme(context),
           home: const App(),
         );
       },

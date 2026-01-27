@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -103,10 +104,75 @@ class StorageService {
   Future<void> remove(String key) async {
     await _prefs.remove(key);
   }
+  Future<void> saveLocationCache(String key, String value) async {
+    await _prefs.setString('location_$key', value);
+  }
 
+  Future<String?> getLocationCache(String key) async {
+    return _prefs.getString('location_$key');
+  }
+
+  // Guardar caché de viajes
+  Future<void> saveTripCache(String tripId, String tripJson) async {
+    await _prefs.setString('trip_$tripId', tripJson);
+    await _prefs.setString('trip_${tripId}_timestamp', 
+      DateTime.now().toIso8601String());
+  }
+
+  Future<String?> getTripCache(String tripId) async {
+    final timestamp = _prefs.getString('trip_${tripId}_timestamp');
+    if (timestamp != null) {
+      final cachedTime = DateTime.parse(timestamp);
+      final now = DateTime.now();
+      final difference = now.difference(cachedTime);
+      
+      // Cache válida por 5 minutos
+      if (difference.inMinutes < 5) {
+        return _prefs.getString('trip_$tripId');
+      } else {
+        await deleteTripCache(tripId);
+      }
+    }
+    return null;
+  }
+
+  Future<void> deleteTripCache(String tripId) async {
+    await _prefs.remove('trip_$tripId');
+    await _prefs.remove('trip_${tripId}_timestamp');
+  }
+
+  // Queue para requests offline
+  Future<void> saveOfflineRequest(String requestId, String requestJson) async {
+    await _prefs.setString('offline_$requestId', requestJson);
+  }
+
+  Future<List<Map<String, dynamic>>> getOfflineRequests() async {
+    final keys = _prefs.getKeys().where((key) => key.startsWith('offline_')).toList();
+    final requests = <Map<String, dynamic>>[];
+    
+    for (final key in keys) {
+      final json = _prefs.getString(key);
+      if (json != null) {
+        try {
+          requests.add(jsonDecode(json));
+        } catch (e) {
+          await _prefs.remove(key);
+        }
+      }
+    }
+    
+    return requests;
+  }
+
+  Future<void> removeOfflineRequest(String requestId) async {
+    await _prefs.remove('offline_$requestId');
+  }
   // Limpiar todo (logout)
   Future<void> clearAll() async {
     await _secureStorage.deleteAll();
     await _prefs.clear();
+  }
+  Set<String> getKeys() {
+    return _prefs.getKeys();
   }
 }
