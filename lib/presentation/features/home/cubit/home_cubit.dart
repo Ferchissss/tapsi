@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:tapsi/core/services/location_service.dart';
 import 'package:tapsi/core/services/offline_service.dart'; 
+import 'package:tapsi/core/services/route_service.dart';
 import 'package:tapsi/data/models/location_model.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -14,6 +15,8 @@ class HomeCubit extends Cubit<HomeState> {
   final OfflineService? _offlineService;
   StreamSubscription<Position>? _positionStream;
   Timer? _locationUpdateTimer;
+
+  LocationModel? _currentLocation;
 
   HomeCubit({required LocationService locationService, OfflineService? offlineService,})
       : _locationService = locationService,
@@ -47,6 +50,11 @@ class HomeCubit extends Cubit<HomeState> {
         address: address,
         name: 'Mi ubicación',
       );
+      _currentLocation = currentLocation;
+    
+      // Establecer ubicación actual como origen por defecto
+      _selectedOrigin = currentLocation;  
+      _locationSelection = LocationSelectionState(origin: currentLocation);
       
       emit(HomeLoaded(
         currentLocation: currentLocation,
@@ -169,6 +177,165 @@ class HomeCubit extends Cubit<HomeState> {
       if (kDebugMode) {
         print('❌ Error guardando ubicación en caché: $e');
       }
+    }
+  }
+  // Agregar estas variables en la clase HomeCubit:
+  LocationModel? _selectedOrigin;
+  LocationModel? _selectedDestination;
+  LocationSelectionState _locationSelection = const LocationSelectionState();
+
+  // Agregar getters:
+  LocationModel? get selectedOrigin => _selectedOrigin;
+  LocationModel? get selectedDestination => _selectedDestination;
+  LocationSelectionState get locationSelection => _locationSelection;
+
+  // Agregar estos métodos ANTES del método close():
+  void setOrigin(LocationModel location) {
+    _selectedOrigin = location;
+    _locationSelection = _locationSelection.copyWith(origin: location);
+    
+    // Calcular ruta si hay destino
+    if (_selectedDestination != null) {
+      calculateRoute();
+    }
+    
+    final state = this.state;
+    if (state is HomeLoaded) {
+      emit(state.copyWith(
+        selectedLocation: location,
+      ));
+    }
+  }
+
+  // MODIFICAR EL PRIMER setDestination (línea ~203):
+  void setDestination(LocationModel location) {
+    _selectedDestination = location;
+    _locationSelection = _locationSelection.copyWith(destination: location);
+    
+    // Calcular ruta si hay origen
+    if (_selectedOrigin != null) {
+      calculateRoute();
+    }
+    
+    final state = this.state;
+    if (state is HomeLoaded) {
+      emit(state.copyWith(
+        selectedLocation: location,
+      ));
+    }
+  }
+
+  void swapOriginDestination() {
+    final temp = _selectedOrigin;
+    _selectedOrigin = _selectedDestination;
+    _selectedDestination = temp;
+    
+    _locationSelection = LocationSelectionState(
+      origin: _selectedOrigin,
+      destination: _selectedDestination,
+    );
+    
+    final state = this.state;
+    if (state is HomeLoaded) {
+      emit(state.copyWith());
+    }
+  }
+
+  void clearOrigin() {
+    _selectedOrigin = null;
+    _routeCoordinates.clear(); // LIMPIAR RUTA
+    _estimatedTime = null;     // LIMPIAR TIEMPO
+    _estimatedDistance = null;
+    _locationSelection = _locationSelection.copyWith(origin: null);
+    final state = this.state;
+    if (state is HomeLoaded) {
+      emit(state.copyWith(selectedLocation: null));
+    }
+  }
+
+  void clearDestination() {
+    _selectedDestination = null;
+    _routeCoordinates.clear(); // LIMPIAR RUTA
+    _estimatedTime = null;     // LIMPIAR TIEMPO
+    _estimatedDistance = null;
+    _locationSelection = _locationSelection.copyWith(destination: null);
+    final state = this.state;
+    if (state is HomeLoaded) {
+      emit(state.copyWith(selectedLocation: null));
+    }
+  }
+
+  void clearAllSelections() {
+    _selectedOrigin = null;
+    _selectedDestination = null;
+    _routeCoordinates.clear(); // LIMPIAR RUTA
+    _estimatedTime = null;     // LIMPIAR TIEMPO
+    _estimatedDistance = null;
+    _locationSelection = const LocationSelectionState();
+    final state = this.state;
+    if (state is HomeLoaded) {
+      emit(state.copyWith(selectedLocation: null));
+    }
+  }
+  // Agregar estas variables:
+  List<LatLng> _routeCoordinates = [];
+  final RouteService _routeService = RouteService();
+  bool _isCalculatingRoute = false;
+
+  // Agregar getters:
+  List<LatLng> get routeCoordinates => _routeCoordinates;
+  bool get isCalculatingRoute => _isCalculatingRoute;
+
+  // Agrega estas variables:
+  double? _estimatedTime; // en minutos
+  double? _estimatedDistance; // en km
+
+  // Getters:
+  double? get estimatedTime => _estimatedTime;
+  double? get estimatedDistance => _estimatedDistance;
+
+  // Modifica calculateRoute para calcular tiempo y distancia:
+  Future<void> calculateRoute() async {
+    if (_selectedOrigin == null || _selectedDestination == null) {
+      _routeCoordinates.clear();
+      _estimatedTime = null;
+      _estimatedDistance = null;
+      final state = this.state;
+      if (state is HomeLoaded) {
+        emit(state.copyWith());
+      }
+      return;
+    }
+
+    _isCalculatingRoute = true;
+    final state = this.state;
+    if (state is HomeLoaded) {
+      emit(state.copyWith());
+    }
+
+    try {
+      _routeCoordinates = await _routeService.getRouteCoordinates(
+        origin: LatLng(_selectedOrigin!.latitude, _selectedOrigin!.longitude),
+        destination: LatLng(_selectedDestination!.latitude, _selectedDestination!.longitude),
+      );
+      
+      // Calcular distancia y tiempo estimado
+      _estimatedDistance = _routeService.calculateDistance(_routeCoordinates);
+      _estimatedTime = _routeService.calculateEstimatedTime(_routeCoordinates, 40.0); // 40 km/h promedio
+      
+      print('📍 Ruta calculada: ${_estimatedDistance?.toStringAsFixed(2)} km, ${_estimatedTime?.toStringAsFixed(0)} min');
+      
+    } catch (e) {
+      print('Error calculando ruta: $e');
+      _routeCoordinates = [];
+      _estimatedTime = null;
+      _estimatedDistance = null;
+    }
+
+    _isCalculatingRoute = false;
+    final newState = this.state;
+    if (newState is HomeLoaded) {
+      emit(newState.copyWith());
     }
   }
 

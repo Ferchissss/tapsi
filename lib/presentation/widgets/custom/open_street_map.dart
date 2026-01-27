@@ -8,7 +8,9 @@ class OpenStreetMap extends StatefulWidget {
   final LatLng center;
   final double zoom;
   final LocationModel? currentLocation;
-  final LocationModel? selectedLocation;
+  final LocationModel? selectedOrigin; 
+  final LocationModel? selectedDestination;
+  final List<LatLng>? routeCoordinates;
   final List<Marker>? additionalMarkers;
   final Function(LatLng, double)? onMapMoved;
   final Function(LatLng)? onTap;
@@ -19,7 +21,9 @@ class OpenStreetMap extends StatefulWidget {
     required this.center,
     this.zoom = 15.0,
     this.currentLocation,
-    this.selectedLocation,
+    this.selectedOrigin, 
+    this.selectedDestination,
+    this.routeCoordinates,
     this.additionalMarkers,
     this.onMapMoved,
     this.onTap,
@@ -51,91 +55,178 @@ class _OpenStreetMapState extends State<OpenStreetMap> {
     }
     
     if (oldWidget.currentLocation != widget.currentLocation ||
-        oldWidget.selectedLocation != widget.selectedLocation) {
+        oldWidget.selectedOrigin != widget.selectedOrigin ||
+        oldWidget.selectedDestination != widget.selectedDestination ||
+        oldWidget.routeCoordinates != widget.routeCoordinates) {
+      
       _updateMarkers();
     }
   }
 
   void _updateMarkers() {
     _markers.clear();
-    
-    // Marcador de ubicación actual
+
+    // Marcador de ubicación actual (solo si no es origen/destino)
     if (widget.currentLocation != null) {
+      final isCurrentLocationOrigin = widget.currentLocation?.latitude == widget.selectedOrigin?.latitude &&
+          widget.currentLocation?.longitude == widget.selectedOrigin?.longitude;
+      
+      final isCurrentLocationDestination = widget.currentLocation?.latitude == widget.selectedDestination?.latitude &&
+          widget.currentLocation?.longitude == widget.selectedDestination?.longitude;
+      
+      if (!isCurrentLocationOrigin && !isCurrentLocationDestination) {
+        _markers.add(
+          Marker(
+            point: LatLng(
+              widget.currentLocation!.latitude,
+              widget.currentLocation!.longitude,
+            ),
+            width: 40,
+            height: 40,
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white,
+                  width: 2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.3),
+                    blurRadius: 4,
+                    spreadRadius: 1,
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.my_location,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    // Marcador de origen
+    if (widget.selectedOrigin != null) {
       _markers.add(
         Marker(
           point: LatLng(
-            widget.currentLocation!.latitude,
-            widget.currentLocation!.longitude,
+            widget.selectedOrigin!.latitude,
+            widget.selectedOrigin!.longitude,
           ),
-          width: 40,
-          height: 40,
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white,
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.3),
-                  blurRadius: 4,
-                  spreadRadius: 1,
+          width: 50,
+          height: 50,
+          child: Column(
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.green,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white,
+                    width: 3,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.3),
+                      blurRadius: 4,
+                      spreadRadius: 1,
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: const Icon(
-              Icons.location_on,
-              color: Colors.white,
-              size: 24,
-            ),
+                child: const Icon(
+                  Icons.location_on,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
+              Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.green,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'A',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
     }
-    
-    // Marcador de ubicación seleccionada
-    if (widget.selectedLocation != null) {
+
+    // Marcador de destino
+    if (widget.selectedDestination != null) {
       _markers.add(
         Marker(
           point: LatLng(
-            widget.selectedLocation!.latitude,
-            widget.selectedLocation!.longitude,
+            widget.selectedDestination!.latitude,
+            widget.selectedDestination!.longitude,
           ),
-          width: 40,
-          height: 40,
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.accent,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white,
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.3),
-                  blurRadius: 4,
-                  spreadRadius: 1,
+          width: 50,
+          height: 50,
+          child: Column(
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.red,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white,
+                    width: 3,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.3),
+                      blurRadius: 4,
+                      spreadRadius: 1,
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: const Icon(
-              Icons.location_pin,
-              color: Colors.white,
-              size: 24,
-            ),
+                child: const Icon(
+                  Icons.location_pin,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
+              Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.red,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'B',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
     }
-    
+
     // Marcadores adicionales
     if (widget.additionalMarkers != null) {
       _markers.addAll(widget.additionalMarkers!);
     }
-    
+
     if (mounted) {
       setState(() {});
     }
@@ -177,6 +268,16 @@ class _OpenStreetMapState extends State<OpenStreetMap> {
           maxZoom: 19,
           minZoom: 3,
         ),
+        if (widget.routeCoordinates != null && widget.routeCoordinates!.isNotEmpty)
+          PolylineLayer(
+            polylines: [
+              Polyline(
+                points: widget.routeCoordinates!,
+                color: AppColors.primary.withOpacity(0.7),
+                strokeWidth: 4.0,
+              ),
+            ],  
+          ),
         
         // Capa de marcadores
         MarkerLayer(markers: _markers),

@@ -15,7 +15,12 @@ import 'package:provider/provider.dart';
 import 'package:tapsi/core/services/offline_service.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  final String? selectionType; // 'origin' o 'destination'
+  
+  const SearchScreen({
+    super.key,
+    this.selectionType,
+  });
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -43,6 +48,10 @@ class _SearchScreenState extends State<SearchScreen> {
       context,
       listen: false
     );
+    // Establecer hint según el tipo de selección
+    if (widget.selectionType != null) {
+      _searchController.text = '';
+    }
   }
 
   @override
@@ -176,7 +185,17 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _selectLocation(LocationModel location) {
-    context.read<HomeCubit>().selectLocation(location);
+    final homeCubit = context.read<HomeCubit>();
+    
+    if (widget.selectionType == 'origin') {
+      homeCubit.setOrigin(location);
+    } else if (widget.selectionType == 'destination') {
+      homeCubit.setDestination(location);
+    } else {
+      // Comportamiento anterior (para compatibilidad)
+      homeCubit.selectLocation(location);
+    }
+    
     Navigator.pop(context);
   }
 
@@ -257,7 +276,13 @@ class _SearchScreenState extends State<SearchScreen> {
     
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Buscar destino'),
+        title: Text(
+          widget.selectionType == 'origin' 
+            ? 'Buscar origen'
+            : widget.selectionType == 'destination'
+              ? 'Buscar destino'
+              : 'Buscar destino',
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
@@ -273,7 +298,11 @@ class _SearchScreenState extends State<SearchScreen> {
               focusNode: _searchFocusNode,
               autofocus: true,
               decoration: InputDecoration(
-                hintText: 'Escribe tu destino...',
+                hintText: widget.selectionType == 'origin' 
+                  ? 'Buscar origen...' 
+                : widget.selectionType == 'destination'
+                  ? 'Buscar destino...'
+                  : 'Escribe tu destino...',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(

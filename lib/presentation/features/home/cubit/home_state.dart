@@ -50,3 +50,22 @@ class HomeError extends HomeState {
     this.isPermissionError = false,
   });
 }
+class LocationSelectionState {
+  final LocationModel? origin;
+  final LocationModel? destination;
+  
+  const LocationSelectionState({
+    this.origin,
+    this.destination,
+  });
+  
+  LocationSelectionState copyWith({
+    LocationModel? origin,
+    LocationModel? destination,
+  }) {
+    return LocationSelectionState(
+      origin: origin ?? this.origin,
+      destination: destination ?? this.destination,
+    );
+  }
+}
