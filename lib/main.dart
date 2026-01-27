@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:tapsi/core/services/api_service.dart';
+import 'package:tapsi/core/services/socket_service.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_manager.dart';
@@ -35,6 +36,9 @@ void main() async {
         ),
         Provider<ApiService>(
           create: (_) => apiService,
+        ),
+        Provider<SocketService>(
+          create: (_) => SocketService(storageService),
         ),
       ],
       child: const MyApp(),

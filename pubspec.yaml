@@ -59,8 +59,13 @@ dependencies:
   universal_platform: ^1.1.0
 
   # Firebase
-  firebase_core: ^4.4.0
-  firebase_auth: ^6.1.4
+  firebase_core: ^2.32.0
+  firebase_auth: ^4.17.0
+
+  socket_io_client: ^2.0.3+1
+  # Para manejo de notificaciones push
+  firebase_messaging: ^14.7.10
+  
 
 dev_dependencies:
   flutter_test:
