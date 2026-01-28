@@ -11,11 +11,13 @@ import 'package:tapsi/presentation/widgets/custom/open_street_map.dart';
 class MapSelectionScreen extends StatefulWidget {
   final String selectionType; // 'origin' o 'destination'
   final LocationModel? initialLocation;
+  final LocationModel currentLocation;
 
   const MapSelectionScreen({
     super.key,
     required this.selectionType,
     this.initialLocation,
+    required this.currentLocation,
   });
 
   @override
@@ -160,6 +162,21 @@ class _MapSelectionScreenState extends State<MapSelectionScreen> {
                   ),
                 ),
 
+              Positioned(
+                bottom: 200, // Ajusta esta posición según necesites
+                right: 16,
+                child: FloatingActionButton.small(
+                    heroTag: 'map_selection_location_fab',
+                    onPressed: _centerOnCurrentLocation,
+                    backgroundColor: isDark
+                        ? AppColors.darkSurface
+                        : AppColors.lightSurface,
+                    child: Icon(
+                    Icons.my_location,
+                    color: AppColors.primary,
+                    ),
+                ),
+              ),
               // Panel inferior
               Positioned(
                 bottom: 0,
@@ -259,4 +276,29 @@ class _MapSelectionScreenState extends State<MapSelectionScreen> {
       ),
     );
   }
+  void _centerOnCurrentLocation() {
+    final homeCubit = context.read<HomeCubit>();
+    final state = homeCubit.state;
+    
+    if (state is HomeLoaded) {
+        // Si estamos seleccionando origen/destino, también podemos actualizar la selección
+        final position = LatLng(
+        state.currentLocation.latitude,
+        state.currentLocation.longitude,
+        );
+        
+        // Centrar el mapa en la ubicación actual
+        // Necesitarás acceder al MapController del OpenStreetMap
+        // O enviar un evento al cubit para actualizar el centro
+        
+        // Opción 1: Si usas cubit para manejar el centro del mapa
+        homeCubit.updateMapCenter(position, 15.0);
+        
+        // Opción 2: También podrías seleccionar automáticamente esta ubicación
+        _handleMapTap(position);
+        
+        // Obtener la dirección
+        _getAddressFromPosition(position);
+    }
+    }
 }

@@ -118,11 +118,15 @@ class _OpenStreetMapState extends State<OpenStreetMap> {
             widget.selectedOrigin!.latitude,
             widget.selectedOrigin!.longitude,
           ),
-          width: 50,
-          height: 50,
-          child: Column(
+          width: 48, // Tamaño perfecto
+          height: 48, // Tamaño perfecto
+          child: Stack(
+            alignment: Alignment.center,
             children: [
+              // Círculo de fondo
               Container(
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: Colors.green,
                   shape: BoxShape.circle,
@@ -133,30 +137,41 @@ class _OpenStreetMapState extends State<OpenStreetMap> {
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withOpacity(0.3),
-                      blurRadius: 4,
-                      spreadRadius: 1,
+                      blurRadius: 6,
+                      spreadRadius: 2,
                     ),
                   ],
                 ),
                 child: const Icon(
                   Icons.location_on,
                   color: Colors.white,
-                  size: 24,
+                  size: 24, // Tamaño bueno
                 ),
               ),
-              Container(
-                margin: const EdgeInsets.only(top: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.green,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  'A',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
+              // Letra A
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: Colors.green,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: Colors.white,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: const Center(
+                    child: Text(
+                      'A',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 10,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -174,11 +189,15 @@ class _OpenStreetMapState extends State<OpenStreetMap> {
             widget.selectedDestination!.latitude,
             widget.selectedDestination!.longitude,
           ),
-          width: 50,
-          height: 50,
-          child: Column(
+          width: 48, // Mismo tamaño que origen
+          height: 48, // Mismo tamaño que origen
+          child: Stack(
+            alignment: Alignment.center,
             children: [
+              // Círculo de fondo
               Container(
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: Colors.red,
                   shape: BoxShape.circle,
@@ -189,8 +208,8 @@ class _OpenStreetMapState extends State<OpenStreetMap> {
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withOpacity(0.3),
-                      blurRadius: 4,
-                      spreadRadius: 1,
+                      blurRadius: 6,
+                      spreadRadius: 2,
                     ),
                   ],
                 ),
@@ -200,19 +219,30 @@ class _OpenStreetMapState extends State<OpenStreetMap> {
                   size: 24,
                 ),
               ),
-              Container(
-                margin: const EdgeInsets.only(top: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.red,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  'B',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
+              // Letra B
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: Colors.red,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: Colors.white,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: const Center(
+                    child: Text(
+                      'B',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 10,
+                      ),
+                    ),
                   ),
                 ),
               ),

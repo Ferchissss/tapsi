@@ -1,6 +1,5 @@
-import 'map_selection_screen.dart'; 
-import 'dart:math'; 
-
+import 'map_selection_screen.dart';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
@@ -12,9 +11,14 @@ import 'package:tapsi/core/services/location_service.dart';
 import 'package:tapsi/data/models/location_model.dart';
 import 'package:tapsi/presentation/features/home/cubit/home_cubit.dart';
 import 'package:tapsi/presentation/widgets/common/loading_indicator.dart';
-import 'package:tapsi/presentation/widgets/common/location_selection_button.dart'; 
+import 'package:tapsi/presentation/widgets/common/location_selection_button.dart';
 import 'package:tapsi/presentation/widgets/custom/open_street_map.dart';
 import 'package:tapsi/presentation/features/home/screens/search_screen.dart';
+import 'package:tapsi/presentation/features/trip/cubit/trip_cubit.dart';
+import 'package:tapsi/presentation/features/trip/screens/vehicle_selection_screen.dart';
+import 'package:tapsi/core/services/api_service.dart';
+import 'package:tapsi/presentation/features/trip/screens/trip_history_screen.dart';
+import 'package:tapsi/presentation/widgets/common/app_drawer.dart'; // ✅ NUEVO IMPORT
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -91,14 +95,17 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openMapSelection(String selectionType) {
     final cubit = context.read<HomeCubit>();
     final state = cubit.state;
-    
+
+    if (state is! HomeLoaded) {
+      print("⚠️ No se puede abrir selección de mapa: estado no es HomeLoaded");
+      return;
+    }
+
     LocationModel? initialLocation;
-    if (state is HomeLoaded) {
-      if (selectionType == 'origin' && cubit.selectedOrigin != null) {
-        initialLocation = cubit.selectedOrigin;
-      } else if (selectionType == 'destination' && cubit.selectedDestination != null) {
-        initialLocation = cubit.selectedDestination;
-      }
+    if (selectionType == 'origin' && cubit.selectedOrigin != null) {
+      initialLocation = cubit.selectedOrigin;
+    } else if (selectionType == 'destination' && cubit.selectedDestination != null) {
+      initialLocation = cubit.selectedDestination;
     }
 
     Navigator.push(
@@ -109,6 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: MapSelectionScreen(
             selectionType: selectionType,
             initialLocation: initialLocation,
+            currentLocation: state.currentLocation,
           ),
         ),
       ),
@@ -130,7 +138,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void _centerOnMyLocation() {
     final cubit = context.read<HomeCubit>();
     final state = cubit.state;
-    
     if (state is HomeLoaded) {
       cubit.updateMapCenter(
         LatLng(
@@ -146,7 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final cubit = context.read<HomeCubit>();
     final origin = cubit.selectedOrigin;
     final destination = cubit.selectedDestination;
-    
+
     if (origin == null || destination == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -156,10 +163,21 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-    
-    // TODO: Implementar creación de viaje
-    print('Origen: ${origin.address}');
-    print('Destino: ${destination.address}');
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => BlocProvider(
+          create: (context) => TripCubit(context.read<ApiService>()),
+          child: VehicleSelectionScreen(
+            origin: origin,
+            destination: destination,
+            estimatedDistance: cubit.estimatedDistance ?? 0,
+            estimatedDuration: (cubit.estimatedTime ?? 0).toInt(),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildLocationSelectionPanel(HomeLoaded state) {
@@ -191,7 +209,6 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Botón de intercambiar
               if (cubit.selectedOrigin != null || cubit.selectedDestination != null)
                 Align(
                   alignment: Alignment.centerRight,
@@ -203,8 +220,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: _swapLocations,
                   ),
                 ),
-
-              // Botón de origen
               LocationSelectionButton(
                 label: 'ORIGEN',
                 hintText: '¿Dónde estás?',
@@ -215,20 +230,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 onClearTap: cubit.selectedOrigin != null ? _clearOrigin : null,
                 showClearButton: cubit.selectedOrigin != null,
               ),
-
               const SizedBox(height: 12),
-
-              // Separador
               Container(
                 width: 2,
                 height: 20,
                 color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
                 margin: const EdgeInsets.symmetric(horizontal: 20),
               ),
-
               const SizedBox(height: 12),
-
-              // Botón de destino
               LocationSelectionButton(
                 label: 'DESTINO',
                 hintText: '¿A dónde vas?',
@@ -239,8 +248,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 onClearTap: cubit.selectedDestination != null ? _clearDestination : null,
                 showClearButton: cubit.selectedDestination != null,
               ),
-
-              // === NUEVO: Indicador de carga de ruta ===
               if (cubit.isCalculatingRoute)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
@@ -266,8 +273,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-
-              // === NUEVO: Información de distancia ===
               if (cubit.routeCoordinates.isNotEmpty && !cubit.isCalculatingRoute)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
@@ -298,10 +303,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-
               const SizedBox(height: 20),
-
-              // Botón de solicitar viaje
               SizedBox(
                 width: double.infinity,
                 height: 56,
@@ -336,22 +338,20 @@ class _HomeScreenState extends State<HomeScreen> {
     final cubit = context.read<HomeCubit>();
 
     return Scaffold(
+      drawer: const AppDrawer(), // ✅ AGREGAR DRAWER
       body: Stack(
         children: [
-          // Mapa OpenStreetMap
           OpenStreetMap(
             center: state.mapCenter,
             zoom: state.zoom,
             currentLocation: state.currentLocation,
-            selectedOrigin: cubit.selectedOrigin, 
+            selectedOrigin: cubit.selectedOrigin,
             selectedDestination: cubit.selectedDestination,
             routeCoordinates: cubit.routeCoordinates,
             onMapMoved: (center, zoom) {
               context.read<HomeCubit>().updateMapCenter(center, zoom);
             },
           ),
-
-          // AppBar personalizada
           Positioned(
             top: MediaQuery.of(context).padding.top + 16,
             left: 16,
@@ -374,24 +374,28 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               child: Row(
                 children: [
-                  // Avatar del usuario
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.person,
-                      color: Colors.white,
-                      size: 20,
+                  // ✅ Avatar con funcionalidad de drawer
+                  Builder(
+                    builder: (context) => InkWell(
+                      onTap: () {
+                        Scaffold.of(context).openDrawer();
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.person,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
                     ),
                   ),
-
                   const SizedBox(width: 12),
-
-                  // Información de ubicación actual
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,8 +421,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
-
-                  // Botón de tema
                   Consumer<ThemeManager>(
                     builder: (context, themeManager, child) {
                       return IconButton(
@@ -436,46 +438,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-
-          // Botones flotantes de acción
-          Positioned(
-            bottom: 200, // Ajustado para no superponerse con panel
-            right: 16,
-            child: Column(
-              children: [
-                // Botón para centrar en mi ubicación
-                FloatingActionButton.small(
-                  heroTag: 'location_fab',
-                  onPressed: _centerOnMyLocation,
-                  backgroundColor: isDark
-                      ? AppColors.darkSurface
-                      : AppColors.lightSurface,
-                  child: Icon(
-                    Icons.my_location,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Botón para ver historial
-                FloatingActionButton.small(
-                  heroTag: 'history_fab',
-                  onPressed: () {
-                    // TODO: Navegar a historial
-                  },
-                  backgroundColor: isDark
-                      ? AppColors.darkSurface
-                      : AppColors.lightSurface,
-                  child: Icon(
-                    Icons.history,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Panel de selección de ubicaciones (abajo)
           Positioned(
             bottom: MediaQuery.of(context).viewInsets.bottom,
             left: 0,
@@ -494,25 +456,26 @@ class _HomeScreenState extends State<HomeScreen> {
         if (state is HomeLoading) {
           return const FullScreenLoader(message: 'Obteniendo ubicación...');
         }
-        
+
         if (state is HomeError) {
           return _buildErrorState(state);
         }
-        
+
         if (state is HomeLoaded) {
           return _buildHomeContent(state);
         }
-        
+
         return const Scaffold(
           body: LoadingIndicator(),
         );
       },
     );
   }
+
   Widget _buildErrorState(HomeError state) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    
+
     return Scaffold(
       body: Center(
         child: Padding(
@@ -569,27 +532,24 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
   double _calculateDistance(List<LatLng> points) {
     if (points.length < 2) return 0;
-    
     double totalDistance = 0;
     for (int i = 0; i < points.length - 1; i++) {
       final lat1 = points[i].latitude;
       final lon1 = points[i].longitude;
       final lat2 = points[i + 1].latitude;
       final lon2 = points[i + 1].longitude;
-      
-      // Fórmula Haversine para distancia entre dos puntos
-      const p = 0.017453292519943295; // π/180
-      final a = 0.5 - 
+
+      const p = 0.017453292519943295;
+      final a = 0.5 -
           cos((lat2 - lat1) * p) / 2 +
           cos(lat1 * p) *
           cos(lat2 * p) *
           (1 - cos((lon2 - lon1) * p)) / 2;
-      
-      totalDistance += 12742 * asin(sqrt(a)); // 12742 = 2 * 6371 (radio de la Tierra en km)
+      totalDistance += 12742 * asin(sqrt(a));
     }
-    
     return totalDistance;
   }
 }

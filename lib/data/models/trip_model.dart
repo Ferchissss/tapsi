@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:tapsi/data/models/driver_model.dart';
 
 class TripModel extends Equatable {
   final String id;
@@ -57,19 +58,19 @@ class TripModel extends Equatable {
       userId: json['userId'],
       driverId: json['driverId'],
       status: json['status'],
-      originLat: json['originLat'],
-      originLng: json['originLng'],
+      originLat: (json['originLat'] as num).toDouble(),
+      originLng: (json['originLng'] as num).toDouble(),
       originAddress: json['originAddress'],
-      destLat: json['destLat'],
-      destLng: json['destLng'],
+      destLat: (json['destLat'] as num).toDouble(),
+      destLng: (json['destLng'] as num).toDouble(),
       destAddress: json['destAddress'],
       vehicleType: json['vehicleType'],
-      estimatedFare: json['estimatedFare'],
-      finalFare: json['finalFare'],
-      estimatedDistance: json['estimatedDistance'],
-      actualDistance: json['actualDistance'],
-      estimatedDuration: json['estimatedDuration'],
-      actualDuration: json['actualDuration'],
+      estimatedFare: (json['estimatedFare'] as num).toDouble(),
+      finalFare: json['finalFare'] != null ? (json['finalFare'] as num).toDouble() : null,
+      estimatedDistance: (json['estimatedDistance'] as num).toDouble(),
+      actualDistance: json['actualDistance'] != null ? (json['actualDistance'] as num).toDouble() : null,
+      estimatedDuration: (json['estimatedDuration'] as num).toInt(),
+      actualDuration: json['actualDuration'] != null ? (json['actualDuration'] as num).toInt() : null,
       requestedAt: DateTime.parse(json['requestedAt']),
       acceptedAt: json['acceptedAt'] != null 
           ? DateTime.parse(json['acceptedAt']) 

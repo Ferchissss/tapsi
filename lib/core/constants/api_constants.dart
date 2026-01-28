@@ -1,6 +1,6 @@
 class ApiConstants {
   // Base URL (cambiar según tu entorno)
-  static const String baseUrl = 'http://192.168.100.108:3000';
+  static const String baseUrl = 'http://192.168.100.112:3000';
   // Para Android emulador: 'http://10.0.2.2:3000'
   // Para iOS simulator: 'http://localhost:3000'
   // Para dispositivo físico: 'http://TU_IP_LOCAL:3000'
