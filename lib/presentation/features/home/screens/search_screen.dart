@@ -10,7 +10,6 @@ import 'package:tapsi/data/models/location_model.dart';
 import 'package:tapsi/presentation/features/home/cubit/home_cubit.dart';
 import 'package:tapsi/presentation/widgets/common/empty_state.dart';
 import 'package:provider/provider.dart';
-import 'package:tapsi/core/services/offline_service.dart';
 
 class SearchScreen extends StatefulWidget {
   final String? selectionType; // 'origin' o 'destination'
@@ -33,7 +32,6 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _showRecentSearches = true;
   List<String> _recentSearches = [];
   
-  late OfflineService _offlineService;
   late LocationService _locationService;
   double _currentLat = LocationService.tarijaLatitude;
   double _currentLng = LocationService.tarijaLongitude;
@@ -43,7 +41,6 @@ class _SearchScreenState extends State<SearchScreen> {
     super.initState();
     _searchFocusNode.requestFocus();
     
-    _offlineService = Provider.of<OfflineService>(context, listen: false);
     _locationService = LocationService();
     
     // Cargar búsquedas recientes

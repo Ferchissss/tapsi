@@ -1,10 +1,6 @@
 // lib/core/providers/app_provider.dart
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:tapsi/core/services/api_service.dart';
-import 'package:tapsi/core/services/storage_service.dart';
-import 'package:tapsi/core/services/socket_service.dart';
-import 'package:tapsi/core/services/offline_service.dart';
 import 'package:tapsi/core/constants/api_constants.dart';
 import 'package:tapsi/data/models/user_model.dart';
 import 'package:tapsi/data/models/trip_model.dart';

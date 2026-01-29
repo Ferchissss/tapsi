@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:tapsi/core/services/location_service.dart';
-import 'package:tapsi/core/services/offline_service.dart'; 
 import 'package:tapsi/core/services/route_service.dart';
 import 'package:tapsi/data/models/location_model.dart';
 import 'package:geolocator/geolocator.dart';
@@ -12,15 +11,13 @@ part 'home_state.dart';
 
 class HomeCubit extends Cubit<HomeState> {
   final LocationService _locationService;
-  final OfflineService? _offlineService;
   StreamSubscription<Position>? _positionStream;
   Timer? _locationUpdateTimer;
 
   LocationModel? _currentLocation;
 
-  HomeCubit({required LocationService locationService, OfflineService? offlineService,})
+  HomeCubit({required LocationService locationService,})
       : _locationService = locationService,
-      _offlineService = offlineService,
         super(HomeInitial()) {
     initialize();
   }

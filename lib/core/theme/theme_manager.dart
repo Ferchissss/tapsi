@@ -1,75 +1,29 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'app_theme.dart';
-import '../services/storage_service.dart';
+import 'package:flutter/scheduler.dart';
 
 class ThemeManager extends ChangeNotifier {
-  static const String _themeKey = 'app_theme_mode';
-  
-  final StorageService _storageService;
   ThemeMode _themeMode = ThemeMode.system;
-  
+
   ThemeMode get themeMode => _themeMode;
-  
-  bool get isDarkMode => _themeMode == ThemeMode.dark;
-  bool get isLightMode => _themeMode == ThemeMode.light;
-  bool get isSystemMode => _themeMode == ThemeMode.system;
-  
-  ThemeManager(this._storageService) {
+
+  ThemeManager() {
     _loadTheme();
   }
-  
-  Future<void> _loadTheme() async {
-    try {
-      final savedTheme = await _storageService.getString(_themeKey);
-      
-      if (savedTheme != null) {
-        switch (savedTheme) {
-          case 'light':
-            _themeMode = ThemeMode.light;
-            break;
-          case 'dark':
-            _themeMode = ThemeMode.dark;
-            break;
-          case 'system':
-            _themeMode = ThemeMode.system;
-            break;
-          default:
-            _themeMode = ThemeMode.system;
-        }
-      } else {
-        _themeMode = ThemeMode.system;
-      }
-      notifyListeners();
-    } catch (e) {
-      _themeMode = ThemeMode.system;
-      notifyListeners();
-    }
+
+  void _loadTheme() {
+    // Por ahora usamos el tema del sistema
+    // En el futuro podemos guardar la preferencia en SharedPreferences o Firestore
+    final brightness = SchedulerBinding.instance.platformDispatcher.platformBrightness;
+    _themeMode = brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light;
+    notifyListeners();
   }
-  
-  Future<void> setThemeMode(ThemeMode mode) async {
+
+  void setThemeMode(ThemeMode mode) {
     _themeMode = mode;
     notifyListeners();
-    
-    try {
-      String themeString;
-      switch (mode) {
-        case ThemeMode.light:
-          themeString = 'light';
-          break;
-        case ThemeMode.dark:
-          themeString = 'dark';
-          break;
-        case ThemeMode.system:
-          themeString = 'system';
-          break;
-      }
-      await _storageService.saveString(_themeKey, themeString);
-    } catch (e) {
-      // Error guardando preferencias
-    }
+    // TODO: Guardar preferencia en SharedPreferences o Firestore
   }
-  
+
   void toggleTheme() {
     if (_themeMode == ThemeMode.light) {
       setThemeMode(ThemeMode.dark);
@@ -77,19 +31,64 @@ class ThemeManager extends ChangeNotifier {
       setThemeMode(ThemeMode.light);
     }
   }
-  
-  ThemeData getCurrentTheme(BuildContext context) {
-    final brightness = MediaQuery.of(context).platformBrightness;
-    
-    switch (_themeMode) {
-      case ThemeMode.light:
-        return AppTheme.lightTheme;
-      case ThemeMode.dark:
-        return AppTheme.darkTheme;
-      case ThemeMode.system:
-        return brightness == Brightness.dark 
-            ? AppTheme.darkTheme 
-            : AppTheme.lightTheme;
-    }
-  }
+
+  // Tema claro
+  ThemeData get lightTheme => ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.light,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFFFD700), // Amarillo dorado
+          brightness: Brightness.light,
+        ),
+        appBarTheme: const AppBarTheme(
+          centerTitle: true,
+          elevation: 0,
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.black,
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          filled: true,
+        ),
+      );
+
+  // Tema oscuro
+  ThemeData get darkTheme => ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFFFD700), // Amarillo dorado
+          brightness: Brightness.dark,
+        ),
+        appBarTheme: const AppBarTheme(
+          centerTitle: true,
+          elevation: 0,
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          filled: true,
+        ),
+      );
 }

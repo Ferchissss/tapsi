@@ -2,7 +2,6 @@
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
-import 'package:tapsi/core/services/api_service.dart';
 import 'package:tapsi/data/models/trip_model.dart';
 
 part 'trip_history_state.dart';

@@ -1,93 +1,56 @@
-// lib/main.dart
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
-import 'package:tapsi/app.dart';
-import 'package:tapsi/core/services/api_service.dart';
-import 'package:tapsi/core/services/storage_service.dart';
-import 'package:tapsi/core/services/socket_service.dart';
-import 'package:tapsi/core/services/cache_service.dart';
-import 'package:tapsi/core/services/offline_service.dart';
-import 'package:tapsi/core/providers/app_provider.dart';
-import 'package:tapsi/core/theme/theme_manager.dart';
+
+import 'app.dart';
+import 'core/services/firebase_auth_service.dart';
+import 'core/services/firebase_trip_service.dart';
+import 'core/theme/theme_manager.dart';
+import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  // Cargar variables de entorno
   await dotenv.load(fileName: ".env");
   
-  // Configuración de orientación
+  // Inicializar Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  
+  // Configurar orientación
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
-  
-  // Status bar transparente
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.dark,
-  ));
-  
-  // Inicializar servicios
-  final storageService = StorageService();
-  await storageService.init();
-  
+
+  // Configurar barra de estado
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+    ),
+  );
+
   runApp(
     MultiProvider(
       providers: [
-        // Servicios
-        Provider<StorageService>(
-          create: (_) => storageService,
+        // Servicios Firebase
+        Provider<FirebaseAuthService>(
+          create: (_) => FirebaseAuthService(),
         ),
-        Provider<ApiService>(
-          create: (context) => ApiService(context.read<StorageService>()),
+        Provider<FirebaseTripService>(
+          create: (_) => FirebaseTripService(),
         ),
-        Provider<SocketService>(
-          create: (context) => SocketService(context.read<StorageService>()),
-        ),
-        Provider<CacheService>(
-          create: (context) => CacheService(context.read<StorageService>()),
-        ),
-        Provider<OfflineService>(
-          create: (context) => OfflineService(
-            apiService: context.read<ApiService>(),
-            storageService: context.read<StorageService>(),
-          ),
-        ),
-        
-        // Proveedores de estado
+        // Theme Manager (sin StorageService)
         ChangeNotifierProvider<ThemeManager>(
-          create: (context) => ThemeManager(context.read<StorageService>()),
-        ),
-        ChangeNotifierProvider<AppProvider>(
-          create: (context) => AppProvider(
-            storageService: context.read<StorageService>(),
-            apiService: context.read<ApiService>(),
-            socketService: context.read<SocketService>(),
-            offlineService: context.read<OfflineService>(),
-          ),
+          create: (_) => ThemeManager(),
         ),
       ],
       child: const MyApp(),
     ),
   );
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Consumer<ThemeManager>(
-      builder: (context, themeManager, child) {
-        return MaterialApp(
-          title: 'Tapsi',
-          debugShowCheckedModeBanner: false,
-          theme: themeManager.getCurrentTheme(context),
-          home: const App(),
-        );
-      },
-    );
-  }
 }

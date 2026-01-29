@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tapsi/core/constants/colors.dart';
 import 'package:tapsi/core/constants/text_styles.dart';
-import 'package:tapsi/core/services/api_service.dart';
 import 'package:tapsi/data/models/trip_model.dart';
 import 'package:tapsi/presentation/features/trip/cubit/trip_history_cubit.dart';
 import 'package:tapsi/presentation/widgets/common/loading_indicator.dart';

@@ -16,7 +16,6 @@ import 'package:tapsi/presentation/widgets/custom/open_street_map.dart';
 import 'package:tapsi/presentation/features/home/screens/search_screen.dart';
 import 'package:tapsi/presentation/features/trip/cubit/trip_cubit.dart';
 import 'package:tapsi/presentation/features/trip/screens/vehicle_selection_screen.dart';
-import 'package:tapsi/core/services/api_service.dart';
 import 'package:tapsi/presentation/features/trip/screens/trip_history_screen.dart';
 import 'package:tapsi/presentation/widgets/common/app_drawer.dart'; // ✅ NUEVO IMPORT
 
@@ -168,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => BlocProvider(
-          create: (context) => TripCubit(context.read<ApiService>()),
+          create: (context) => TripCubit(),
           child: VehicleSelectionScreen(
             origin: origin,
             destination: destination,
