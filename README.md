@@ -56,10 +56,8 @@ This project follows **Clean Architecture** principles separated into `core`, `d
 
 | Home & Route Selection | Vehicle & Fare Tier | Live Driver Tracking |
 | :---: | :---: | :---: |
-| <img width="720" height="1600" alt="image" src="https://github.com/user-attachments/assets/4d1cc673-af77-418d-9529-0304ffd582e0" />
- | <img width="720" height="1600" alt="image" src="https://github.com/user-attachments/assets/492c9806-4135-46a9-a6d8-c2c0924ae9db" />
- | <img width="720" height="1600" alt="image" src="https://github.com/user-attachments/assets/d03b9c18-df3e-4edb-9d43-83f718d9ae4c" />
- |
+| <img width="309" height="688" alt="image" src="https://github.com/user-attachments/assets/1e6abb72-c4ee-4a57-bca4-1fcc20105249" /> | <img width="309" height="688" alt="image" src="https://github.com/user-attachments/assets/bad0b60d-8361-4e56-b254-c0a320ecbfd1" /> | <img width="309" height="688" alt="image" src="https://github.com/user-attachments/assets/4996c6b4-8bd4-4a8a-a1fb-ad056a185686" /> |
+
 
 ---
 
@@ -85,12 +83,3 @@ This project follows **Clean Architecture** principles separated into `core`, `d
    flutter run
    ```
 
----
-
-### Team & Credits
-
-Developed as a Final Project for *Mobile Applications I* at **Universidad Privada Domingo Savio (UPDS)** — Tarija, Bolivia:
-* **Fernanda Estrada**
-* **Mariel Zenteno Hilarión**
-* **Celeste Ortiz**
-* **Diego Gerónimo**
